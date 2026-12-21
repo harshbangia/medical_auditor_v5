@@ -36,6 +36,7 @@ export type CaseDocumentPackage = {
   audit_id: number;
   patient_name?: string;
   sheet_count?: number;
+  duration_seconds?: number | null;
   available: boolean;
   documents: CaseDocumentItem[];
 };

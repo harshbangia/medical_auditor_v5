@@ -68,7 +68,7 @@ export default function StatisticsPage() {
       </div>
       <Card>
         <CardContent className="overflow-x-auto pt-6">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-0 table-fixed text-left text-sm">
             <thead className="text-slate-500">
               <tr>
                 <th className="py-2 pr-3 font-medium">Case</th>

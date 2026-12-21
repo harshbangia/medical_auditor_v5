@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import {
   caseDocumentDownloadUrl,
@@ -8,9 +8,19 @@ import {
   downloadCaseFile,
   getCaseDocuments,
 } from "@/lib/api";
-import type { CaseDocumentPackage } from "@/lib/types";
+import type { CaseDocumentItem, CaseDocumentPackage } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+
+function formatDuration(seconds: number | null | undefined) {
+  if (seconds == null) return "—";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  if (hours) return `${hours}h ${minutes}m`;
+  if (minutes) return `${minutes}m ${rest}s`;
+  return `${rest}s`;
+}
 
 export function DocumentPackage({ auditId }: { auditId: number }) {
   const [pack, setPack] = useState<CaseDocumentPackage | null>(null);
@@ -22,6 +32,17 @@ export function DocumentPackage({ auditId }: { auditId: number }) {
       .then(setPack)
       .catch(() => setPack(null));
   }, [auditId]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, CaseDocumentItem[]>();
+    for (const doc of pack?.documents || []) {
+      const key = doc.category || "Other Supporting Record";
+      const list = map.get(key) || [];
+      list.push(doc);
+      map.set(key, list);
+    }
+    return Array.from(map.entries());
+  }, [pack]);
 
   async function downloadOne(documentId: number, filename: string) {
     setBusy(String(documentId));
@@ -50,13 +71,14 @@ export function DocumentPackage({ auditId }: { auditId: number }) {
   if (!pack) return null;
 
   return (
-    <Card className="mb-6">
+    <Card className="mb-6 overflow-hidden">
       <CardContent className="pt-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold text-slate-900">Case documents</h3>
             <p className="text-sm text-slate-500">
-              {pack.documents.length} file(s) · {pack.sheet_count ?? 0} sheet(s)
+              {pack.documents.length} file(s) · {pack.sheet_count ?? 0} sheet(s) · Time taken{" "}
+              {formatDuration(pack.duration_seconds)}
             </p>
           </div>
           {pack.available && (
@@ -71,38 +93,46 @@ export function DocumentPackage({ auditId }: { auditId: number }) {
             Original files were not stored for this earlier case, so individual downloads are unavailable.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-slate-500">
-                <tr>
-                  <th className="py-2 pr-3 font-medium">Original file</th>
-                  <th className="py-2 pr-3 font-medium">Category</th>
-                  <th className="py-2 pr-3 font-medium">Sheets</th>
-                  <th className="py-2 pr-3 font-medium">Download name</th>
-                  <th className="py-2 font-medium" />
-                </tr>
-              </thead>
-              <tbody>
-                {pack.documents.map((doc) => (
-                  <tr key={doc.id} className="border-t border-slate-100">
-                    <td className="py-2 pr-3 text-slate-800">{doc.original_filename}</td>
-                    <td className="py-2 pr-3 text-slate-700">{doc.category}</td>
-                    <td className="py-2 pr-3 text-slate-700">{doc.sheet_count}</td>
-                    <td className="py-2 pr-3 text-slate-600">{doc.download_filename}</td>
-                    <td className="py-2 text-right">
+          <div className="space-y-4">
+            {groups.map(([category, docs]) => (
+              <section key={category} className="overflow-hidden rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between bg-slate-50 px-4 py-2">
+                  <h4 className="text-sm font-semibold text-slate-800">{category}</h4>
+                  <span className="text-xs text-slate-500">
+                    {docs.length} file(s) · {docs.reduce((sum, doc) => sum + (doc.sheet_count || 0), 0)} sheet(s)
+                  </span>
+                </div>
+                <ul>
+                  {docs.map((doc) => (
+                    <li
+                      key={doc.id}
+                      className="flex items-center gap-3 border-t border-slate-100 px-4 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-800" title={doc.original_filename}>
+                          {doc.original_filename}
+                        </p>
+                        <p className="truncate text-xs text-slate-500" title={doc.download_filename}>
+                          {doc.sheet_count} sheet(s)
+                          {doc.download_filename ? ` · ${doc.download_filename}` : ""}
+                        </p>
+                      </div>
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
+                        className="shrink-0"
                         disabled={busy !== "" || !doc.id}
-                        onClick={() => doc.id && downloadOne(doc.id, doc.download_filename || doc.original_filename)}
+                        onClick={() =>
+                          doc.id && downloadOne(doc.id, doc.download_filename || doc.original_filename)
+                        }
                       >
                         {busy === String(doc.id) ? "…" : "Download"}
                       </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         )}
         {error && <p className="mt-3 text-sm text-rose-700">{error}</p>}

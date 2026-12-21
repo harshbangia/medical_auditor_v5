@@ -17,6 +17,8 @@ from backend.db.database import SessionLocal
 from backend.db.models import AuditReport, CaseDocument
 from backend.utils.document_package import (
     build_download_filename,
+    category_folder,
+    classify_document,
     describe_upload,
     unique_download_names,
     zip_member_path,
@@ -128,32 +130,44 @@ def list_case_documents(audit_id: int, user: dict) -> Optional[dict]:
             .all()
         )
         label = _case_label(audit)
+        categories = []
+        for row in rows:
+            named = classify_document(row.original_filename, "")
+            # Filename rules can correct a stored category without re-reading the PDF.
+            if named != "Other Supporting Record" or "audit report" in (row.original_filename or "").lower().replace("_", " "):
+                categories.append(named)
+            else:
+                categories.append(row.category or named)
         names = unique_download_names([
             build_download_filename(
                 case_label=label,
-                category=row.category,
+                category=category,
                 sequence=row.sequence,
                 original_filename=row.original_filename,
             )
-            for row in rows
+            for row, category in zip(rows, categories)
         ])
         documents = []
-        for row, download_name in zip(rows, names):
+        for row, download_name, category in zip(rows, names, categories):
             documents.append({
                 "id": row.id,
                 "sequence": row.sequence,
                 "original_filename": row.original_filename,
-                "category": row.category,
-                "category_folder": row.category_folder,
+                "category": category,
+                "category_folder": category_folder(category),
                 "sheet_count": row.sheet_count or 0,
                 "download_filename": download_name,
             })
+        duration = None
+        if audit.created_at and audit.completed_at:
+            duration = max(0, int((audit.completed_at - audit.created_at).total_seconds()))
         return {
             "audit_id": audit.id,
             "patient_name": audit.patient_name or "",
             "sheet_count": audit.sheet_count if audit.sheet_count is not None else sum(
                 item["sheet_count"] for item in documents
             ),
+            "duration_seconds": duration,
             "documents": documents,
             "available": bool(documents),
         }

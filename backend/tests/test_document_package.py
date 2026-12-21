@@ -19,6 +19,13 @@ class DocumentPackageTests(unittest.TestCase):
         self.assertEqual(classify_document("final_bill.pdf"), "Hospital Bill")
         self.assertEqual(classify_document("MRI_report.pdf"), "Radiology Report")
         self.assertEqual(classify_document("random_scan.pdf"), "Other Supporting Record")
+        self.assertEqual(
+            classify_document(
+                "Manish_Kumar_Pathania_Audit_Report_20260702.pdf",
+                "Pre-authorization and cashless approval are discussed in this report.",
+            ),
+            "Other Supporting Record",
+        )
 
     def test_filename_wins_over_body_text(self):
         self.assertEqual(

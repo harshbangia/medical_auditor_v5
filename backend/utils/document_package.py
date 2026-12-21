@@ -55,7 +55,10 @@ def _match_category(blob: str) -> str:
 
 def classify_document(filename: str, text: str = "") -> str:
     """Classify from the filename first, then from extracted text."""
-    return _match_category(filename) or _match_category(text) or _OTHER
+    name = _norm(filename)
+    if "audit report" in name or "inspection report" in name:
+        return _OTHER
+    return _match_category(filename) or _match_category(text[:800]) or _OTHER
 
 
 def count_pdf_sheets(data: bytes) -> int:
