@@ -7,7 +7,7 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { DocumentPackage } from "@/components/document-package";
 import { ReportView } from "@/components/report-view";
 import { useAuth } from "@/components/auth-provider";
-import { getHistory } from "@/lib/api";
+import { getAuditReport } from "@/lib/api";
 import type { AuditReport } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
@@ -29,12 +29,11 @@ export default function ReportPageClient() {
 
     async function load() {
       if (id) {
-        const history = await getHistory();
-        const item = history.find((h) => String(h.id) === id);
-        if (item?.report) {
-          setReport(item.report);
+        const loaded = await getAuditReport(Number(id));
+        if (loaded && Object.keys(loaded).length) {
+          setReport(loaded);
           setSessionId(
-            String(item.report.session_id || "") ||
+            String(loaded.session_id || "") ||
               sessionStorage.getItem("last_audit_session_id"),
           );
           setFetching(false);

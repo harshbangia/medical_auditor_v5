@@ -401,6 +401,9 @@ async def audit(
                         "justification": j_text,
                     }
                 ]
+            from backend.utils.report_references import attach_report_references
+
+            attach_report_references(result, case_text)
         _audit_log(
             request_id,
             f"fast QA completed; response keys={list(result.keys()) if isinstance(result, dict) else type(result)}"
@@ -499,6 +502,10 @@ def _unlink_temp(path: str):
 @app.post("/generate-pdf")
 async def generate_pdf_api(data: dict, report_type: Optional[str] = Query("medical")):
     kind = resolve_report_kind(report_type)
+    from backend.utils.report_references import enrich_report_references
+
+    if isinstance(data, dict):
+        enrich_report_references(data)
     download_name = pdf_download_filename(data, kind=kind)
     fd, tmp_path = tempfile.mkstemp(suffix=".pdf")
     os.close(fd)
@@ -609,6 +616,34 @@ async def get_history(authorization: str = Header(None)):
     return list_user_history(user["id"])
 
 
+@app.get("/audits/{audit_id}")
+def get_audit_report(audit_id: int, authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.db.database import SessionLocal
+    from backend.db.models import AuditReport
+    from backend.utils.report_references import enrich_report_references
+
+    db = SessionLocal()
+    try:
+        row = db.query(AuditReport).filter(AuditReport.id == audit_id).first()
+        if not row or (user.get("role") != "admin" and row.user_id != user.get("id")):
+            raise HTTPException(status_code=404, detail="Audit report not found")
+    finally:
+        db.close()
+
+    entry = get_completed_audit_report(audit_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Audit report not found")
+    report = entry.get("report") or {}
+    if isinstance(report, dict):
+        enrich_report_references(report)
+    return {
+        "id": entry["id"],
+        "audit_ref": report.get("audit_ref") if isinstance(report, dict) else "",
+        "report": report,
+    }
+
+
 @app.get("/admin/metrics")
 def admin_metrics(authorization: str = Header(None)):
     require_admin(authorization)
@@ -655,6 +690,10 @@ def admin_audit_pdf(
     entry = get_completed_audit_report(audit_id)
     if not entry:
         raise HTTPException(status_code=404, detail="Audit report not found")
+    from backend.utils.report_references import enrich_report_references
+
+    if isinstance(entry.get("report"), dict):
+        enrich_report_references(entry["report"])
     kind = resolve_report_kind(report_type)
     download_name = pdf_download_filename(
         entry["report"],

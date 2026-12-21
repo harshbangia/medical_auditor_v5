@@ -673,6 +673,14 @@ def run_full_audit(
             if isinstance(global_cache, dict):
                 global_cache[session_id] = session_payload
         result["session_id"] = session_id
+        from backend.utils.report_references import attach_report_references
+
+        attach_report_references(
+            result,
+            case_notebook.corpus_text(max_chars=120_000)
+            if hasattr(case_notebook, "corpus_text")
+            else (case_notebook.full_corpus or case_text),
+        )
         progress("done", 100, f"Completed in {time.time() - started:.0f}s")
         return result
     finally:
@@ -752,6 +760,9 @@ def run_job_audit(job: AuditJob, file_items, guideline, user_question, global_ca
             if isinstance(global_cache, dict):
                 global_cache[session_id] = {"case_text": case_text}
         result["session_id"] = session_id
+        from backend.utils.report_references import attach_report_references
+
+        attach_report_references(result, case_text)
         return result
 
     return run_full_audit(

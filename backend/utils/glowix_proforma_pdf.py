@@ -35,6 +35,7 @@ from backend.utils.inr_money import (
     billing_disallowance_rows as _billing_disallowance_rows,
     recompute_financial_review,
 )
+from backend.utils.report_references import reference_line
 
 # Brand / letterhead constants (from Glowix Expert Opinion proforma)
 _COMPANY = "GLOWIX MEDICAL SERVICES PRIVATE LIMITED"
@@ -580,11 +581,15 @@ def generate_glowix_medical_audit_report_pdf(data: dict, filename: str = "audit_
     for item in data.get("clinical_findings") or []:
         if not isinstance(item, dict):
             continue
+        comment = str(item.get("comment") or "—")
+        ref = reference_line(item)
+        if ref:
+            comment = f"{comment} ({ref})" if comment and comment != "—" else ref
         cf_rows.append([
             str(item.get("parameter") or "—"),
             str(item.get("value") or "—"),
             str(item.get("normal_range") or "—"),
-            str(item.get("comment") or "—"),
+            comment,
         ])
     if not cf_rows:
         cf_rows = [["—", "Not documented in structured form", "—", "See Observations"]]
@@ -693,9 +698,13 @@ def generate_glowix_medical_audit_report_pdf(data: dict, filename: str = "audit_
     for item in data.get("timeline") or []:
         if not isinstance(item, dict):
             continue
+        event = str(item.get("event") or item.get("description") or "—")
+        ref = reference_line(item)
+        if ref:
+            event = f"{event} ({ref})"
         tl_rows.append([
             str(item.get("date") or item.get("when") or "—"),
-            str(item.get("event") or item.get("description") or "—"),
+            event,
         ])
     if not tl_rows:
         if claim.get("date_of_admission"):
@@ -738,6 +747,9 @@ def generate_glowix_medical_audit_report_pdf(data: dict, filename: str = "audit_
                 ))
             else:
                 story.append(Paragraph(_esc(body), styles["body"]))
+        ref = reference_line(obs)
+        if ref:
+            story.append(Paragraph(_esc(ref), styles["body"]))
 
     # Billing disallowances as narrative bullets under observations (not Q&A)
     disallow_rows = _billing_disallowance_rows(data)
@@ -750,7 +762,11 @@ def generate_glowix_medical_audit_report_pdf(data: dict, filename: str = "audit_
             action = str(row.get("audit_action") or row.get("recommendation") or "").strip()
             head = title + (f" — {amt}" if amt else "")
             detail = " ".join(p for p in (reason, action) if p)
-            story.append(_bullet(f"{head}. {detail}".strip(), styles))
+            ref = reference_line(row)
+            bullet = f"{head}. {detail}".strip()
+            if ref:
+                bullet = f"{bullet} ({ref})"
+            story.append(_bullet(bullet, styles))
         if fin.get("total_hospital_bill") or fin.get("non_payable_amount"):
             story.append(Paragraph(
                 _esc(
@@ -769,6 +785,12 @@ def generate_glowix_medical_audit_report_pdf(data: dict, filename: str = "audit_
     if not inference:
         inference = "Inference is based on the available clinical records and policy documents reviewed for this audit."
     story.append(Paragraph(_esc(inference), styles["body"]))
+    inference_refs = data.get("inference_references") or []
+    if inference_refs:
+        story.append(Paragraph(
+            _esc(reference_line({"references": inference_refs})),
+            styles["body"],
+        ))
 
     # 8. Auditor's Conclusion
     story.append(Paragraph("8. Auditor's Conclusion", styles["section"]))
@@ -812,6 +834,22 @@ def generate_glowix_medical_audit_report_pdf(data: dict, filename: str = "audit_
             if not ans_body:
                 ans_body = "Answer not recorded."
             story.append(Paragraph(f"<b>Answer:</b> {_esc(ans_body)}", styles["body"]))
+            ref = reference_line(qa)
+            if ref:
+                story.append(Paragraph(_esc(ref), styles["body"]))
+
+    references = data.get("references") or []
+    if isinstance(references, list) and references:
+        story.append(Paragraph("References", styles["section"]))
+        story.append(Paragraph(
+            "Quoted findings above are tied to these source documents.",
+            styles["body"],
+        ))
+        for item in references:
+            if isinstance(item, dict) and str(item.get("document") or "").strip():
+                story.append(_bullet(str(item.get("document")).strip(), styles))
+            elif isinstance(item, str) and item.strip():
+                story.append(_bullet(item.strip(), styles))
 
     # 9. Remarks
     story.append(Paragraph("9. Remarks", styles["section"]))

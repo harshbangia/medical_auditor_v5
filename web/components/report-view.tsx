@@ -13,6 +13,32 @@ function str(v: unknown) {
   return v == null || v === "" ? "—" : String(v);
 }
 
+function referenceLabels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (!item || typeof item !== "object") return "";
+      const ref = item as { label?: string; document?: string; page?: number; quote?: string };
+      if (ref.label) return ref.label;
+      const document = String(ref.document || "").trim();
+      if (!document) return "";
+      const page = ref.page ? `, page ${ref.page}` : "";
+      const quote = ref.quote ? ` — "${ref.quote}"` : "";
+      return `${document}${page}${quote}`;
+    })
+    .filter(Boolean);
+}
+
+function References({ value }: { value: unknown }) {
+  const labels = referenceLabels(value);
+  if (!labels.length) return null;
+  return (
+    <p className="mt-2 text-xs leading-relaxed text-slate-500">
+      Reference: {labels.join("; ")}
+    </p>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
@@ -58,7 +84,7 @@ function EditableKV({
   );
 }
 
-type QaItem = { question?: string; answer?: string; justification?: string };
+type QaItem = { question?: string; answer?: string; justification?: string; references?: unknown };
 
 export function ReportView({
   data,
@@ -88,6 +114,7 @@ export function ReportView({
   const observations = (data.observations as Array<Record<string, unknown>>) || [];
   const deviations = (data.guideline_deviations as Array<Record<string, unknown>>) || [];
   const summary = (data.report_summary as string[]) || [];
+  const references = (data.references as Array<Record<string, unknown>>) || [];
 
   function patchReport(
     section: "patient_details" | "insurance_details" | "claim_details",
@@ -331,6 +358,7 @@ export function ReportView({
                     </div>
                   </div>
                   <p className="text-sm text-slate-600">{str(row.key_content)}</p>
+                  <References value={row.references} />
                 </CardContent>
               </Card>
             ))}
@@ -348,6 +376,7 @@ export function ReportView({
                     <span className="absolute -left-[1.62rem] top-1.5 h-2.5 w-2.5 rounded-full bg-cyan-600 ring-4 ring-white" />
                     <p className="text-xs text-cyan-700">{str(ev.date)}</p>
                     <p className="text-sm text-slate-800">{str(ev.event)}</p>
+                    <References value={ev.references} />
                   </li>
                 ))}
               </ol>
@@ -374,6 +403,7 @@ export function ReportView({
                     <span className="text-slate-500">Evidence: </span>
                     {str(dev.case_evidence)}
                   </p>
+                  <References value={dev.references} />
                 </CardContent>
               </Card>
             ))}
@@ -406,6 +436,7 @@ export function ReportView({
                       {!supported && <Badge variant="warning">Weak citation</Badge>}
                     </div>
                     <p className="text-sm text-slate-700">{str(obs.analysis)}</p>
+                    <References value={obs.references} />
                   </CardContent>
                 </Card>
               );
@@ -434,6 +465,7 @@ export function ReportView({
             <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
               {str(data.inference || data.auditor_conclusion)}
             </p>
+            <References value={data.inference_references || data.auditor_conclusion_references} />
           </CardContent>
         </Card>
       </Section>
@@ -452,10 +484,28 @@ export function ReportView({
                   {qa.justification && (
                     <p className="mt-2 text-sm text-slate-600">{qa.justification}</p>
                   )}
+                  <References value={qa.references} />
                 </CardContent>
               </Card>
             ))}
           </div>
+        </Section>
+      )}
+
+      {references.length > 0 && (
+        <Section title="References">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="mb-3 text-sm text-slate-600">
+                Quoted findings are tied to these source documents.
+              </p>
+              <ul className="space-y-1 text-sm text-slate-800">
+                {references.map((item, i) => (
+                  <li key={i}>• {str(item.document)}</li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
         </Section>
       )}
 

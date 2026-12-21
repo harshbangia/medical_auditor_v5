@@ -157,6 +157,12 @@ export async function getHistory(): Promise<HistoryItem[]> {
   return handle<HistoryItem[]>(res);
 }
 
+export async function getAuditReport(auditId: number): Promise<AuditReport> {
+  const res = await fetch(`${API_BASE}/audits/${auditId}`, { headers: authHeaders() });
+  const data = await handle<{ report?: AuditReport }>(res);
+  return data.report || {};
+}
+
 export async function generatePdf(
   report: AuditReport,
   reportType: "medical" | "inspection" = "medical",
