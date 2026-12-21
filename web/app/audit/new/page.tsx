@@ -6,6 +6,7 @@ import { Upload, X } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { AuditProgress } from "@/components/audit-progress";
 import { DocumentPackage } from "@/components/document-package";
+import { GuidelinePicker } from "@/components/guideline-picker";
 import { ReportView } from "@/components/report-view";
 import { useAuth } from "@/components/auth-provider";
 import { getAuditStatus, listGuidelines, previewDocuments, startAudit } from "@/lib/api";
@@ -219,38 +220,11 @@ export default function NewAuditPage() {
 
           <Card>
             <CardContent className="pt-6">
-              <h3 className="mb-4 font-semibold text-slate-900">Guidelines</h3>
-              <div className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
-                {available.length === 0 ? (
-                  <p className="text-sm text-slate-500">Loading guidelines…</p>
-                ) : (
-                  available.map((g) => {
-                    const on = selected.includes(g);
-                    return (
-                      <label
-                        key={g}
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${
-                          on
-                            ? "border-cyan-300 bg-cyan-50 text-cyan-800"
-                            : "border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          className="mt-1"
-                          checked={on}
-                          onChange={() =>
-                            setSelected((prev) =>
-                              on ? prev.filter((x) => x !== g) : [...prev, g],
-                            )
-                          }
-                        />
-                        <span className="break-all">{g}</span>
-                      </label>
-                    );
-                  })
-                )}
-              </div>
+              <GuidelinePicker
+                available={available}
+                selected={selected}
+                onChange={setSelected}
+              />
             </CardContent>
           </Card>
         </div>
