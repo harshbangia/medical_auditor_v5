@@ -46,12 +46,32 @@ class AuditReport(Base):
     patient_name = Column(String, nullable=True)
     guidelines_json = Column(Text, nullable=True)
     file_count = Column(Integer, default=0)
+    sheet_count = Column(Integer, nullable=True)
     status = Column(String, default="completed")
     report_json = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     completed_at = Column(DateTime, nullable=True)
 
     user = relationship("User", back_populates="audit_reports")
+    documents = relationship("CaseDocument", back_populates="audit")
+
+
+class CaseDocument(Base):
+    """Original upload kept for classified download. Storage name is an internal id."""
+
+    __tablename__ = "case_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    audit_id = Column(Integer, ForeignKey("audit_reports.id"), nullable=False, index=True)
+    sequence = Column(Integer, nullable=False, default=1)
+    original_filename = Column(String, nullable=False)
+    category = Column(String, nullable=False)
+    category_folder = Column(String, nullable=False)
+    sheet_count = Column(Integer, default=0)
+    stored_name = Column(String, nullable=False, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    audit = relationship("AuditReport", back_populates="documents")
 
 
 class QaSession(Base):

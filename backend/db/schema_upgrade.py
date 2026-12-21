@@ -20,6 +20,21 @@ _LEGACY_ALTER_STATEMENTS = (
     "ALTER TABLE audit_reports ADD COLUMN IF NOT EXISTS file_count INTEGER DEFAULT 0",
     "ALTER TABLE audit_reports ADD COLUMN IF NOT EXISTS status VARCHAR DEFAULT 'completed'",
     "ALTER TABLE audit_reports ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP",
+    "ALTER TABLE audit_reports ADD COLUMN IF NOT EXISTS sheet_count INTEGER",
+    """
+    CREATE TABLE IF NOT EXISTS case_documents (
+        id SERIAL PRIMARY KEY,
+        audit_id INTEGER NOT NULL REFERENCES audit_reports(id),
+        sequence INTEGER NOT NULL DEFAULT 1,
+        original_filename VARCHAR NOT NULL,
+        category VARCHAR NOT NULL,
+        category_folder VARCHAR NOT NULL,
+        sheet_count INTEGER DEFAULT 0,
+        stored_name VARCHAR NOT NULL DEFAULT '',
+        created_at TIMESTAMP
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS ix_case_documents_audit_id ON case_documents (audit_id)",
     """
     CREATE TABLE IF NOT EXISTS qa_sessions (
         session_id VARCHAR PRIMARY KEY,

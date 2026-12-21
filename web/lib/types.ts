@@ -19,6 +19,47 @@ export type AuditJobStatus = {
   message?: string;
   result?: AuditReport;
   error?: string;
+  audit_id?: number;
+};
+
+export type CaseDocumentItem = {
+  id?: number;
+  sequence?: number;
+  original_filename: string;
+  category: string;
+  category_folder?: string;
+  sheet_count: number;
+  download_filename?: string;
+};
+
+export type CaseDocumentPackage = {
+  audit_id: number;
+  patient_name?: string;
+  sheet_count?: number;
+  available: boolean;
+  documents: CaseDocumentItem[];
+};
+
+export type CaseStatistic = {
+  id: number;
+  audit_ref?: string;
+  patient_name?: string;
+  user_email?: string;
+  status?: string;
+  file_count?: number;
+  sheet_count?: number | null;
+  duration_seconds?: number | null;
+  created_at?: string;
+  completed_at?: string;
+};
+
+export type CaseStatistics = {
+  scope: string;
+  case_count: number;
+  completed_count: number;
+  total_sheets: number;
+  average_duration_seconds: number | null;
+  cases: CaseStatistic[];
 };
 
 export type AuditReport = Record<string, unknown>;

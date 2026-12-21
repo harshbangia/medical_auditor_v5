@@ -24,7 +24,7 @@ from backend.auth import (
 )
 
 from backend.db.database import SessionLocal, engine
-from backend.db.models import AuditReport, Base, QaSession  # noqa: F401 — QaSession for create_all
+from backend.db.models import AuditReport, Base, CaseDocument, QaSession  # noqa: F401
 from backend.db.schema_upgrade import upgrade_schema
 from backend.services.audit_store import (
     create_user_account,
@@ -231,6 +231,10 @@ def audit_status(job_id: str, authorization: str = Header(None)):
         "progress": job.progress,
         "message": job.message,
     }
+    from backend.services.case_documents import audit_id_for_job
+    audit_id = audit_id_for_job(job.job_id)
+    if audit_id:
+        payload["audit_id"] = audit_id
     if job.status == "completed" and job.result:
         payload["result"] = job.result
     if job.status == "failed":
@@ -434,6 +438,10 @@ async def audit(
             file_count=len(file_items),
             guidelines=guideline_list,
         )
+        from backend.services.case_documents import audit_id_for_job, save_case_uploads
+        stored_audit_id = audit_id_for_job(job.job_id)
+        if stored_audit_id:
+            save_case_uploads(stored_audit_id, file_items)
 
         def _on_success(audit_job, result):
             from datetime import datetime as _dt
@@ -513,6 +521,88 @@ async def generate_pdf_api(data: dict, report_type: Optional[str] = Query("medic
 # =========================
 # HISTORY
 # =========================
+@app.post("/documents/preview")
+async def preview_documents(
+    files: Optional[List[UploadFile]] = File(None),
+    authorization: str = Header(None),
+):
+    require_user(authorization)
+    from backend.utils.document_package import describe_upload
+
+    documents = []
+    for index, file in enumerate(files or [], start=1):
+        await file.seek(0)
+        data = await file.read()
+        if not data:
+            continue
+        info = describe_upload(file.filename or "upload.pdf", data)
+        info["sequence"] = index
+        documents.append(info)
+    return {
+        "documents": documents,
+        "sheet_count": sum(int(item.get("sheet_count") or 0) for item in documents),
+    }
+
+
+@app.get("/audits/{audit_id}/documents")
+def list_audit_documents(audit_id: int, authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.services.case_documents import list_case_documents
+
+    package = list_case_documents(audit_id, user)
+    if package is None:
+        raise HTTPException(status_code=404, detail="Case documents not found")
+    return package
+
+
+@app.get("/audits/{audit_id}/documents/{document_id}/download")
+def download_audit_document(audit_id: int, document_id: int, authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.services.case_documents import read_case_document
+
+    item = read_case_document(audit_id, document_id, user)
+    if not item:
+        raise HTTPException(status_code=404, detail="Document not found")
+    fd, tmp_path = tempfile.mkstemp(suffix=".pdf")
+    os.close(fd)
+    with open(tmp_path, "wb") as handle:
+        handle.write(item["data"])
+    return FileResponse(
+        path=tmp_path,
+        filename=item["filename"],
+        media_type="application/pdf",
+        background=BackgroundTask(_unlink_temp, tmp_path),
+    )
+
+
+@app.get("/audits/{audit_id}/documents.zip")
+def download_audit_documents_zip(audit_id: int, authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.services.case_documents import build_case_zip
+
+    package = build_case_zip(audit_id, user)
+    if not package:
+        raise HTTPException(status_code=404, detail="Case documents not found")
+    fd, tmp_path = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    with open(tmp_path, "wb") as handle:
+        handle.write(package["data"])
+    return FileResponse(
+        path=tmp_path,
+        filename=package["filename"],
+        media_type="application/zip",
+        background=BackgroundTask(_unlink_temp, tmp_path),
+    )
+
+
+@app.get("/statistics")
+def case_statistics_api(authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.services.case_documents import case_statistics
+
+    return case_statistics(user)
+
+
 @app.get("/history")
 async def get_history(authorization: str = Header(None)):
     user = require_user(authorization)

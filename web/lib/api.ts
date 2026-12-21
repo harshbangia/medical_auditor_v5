@@ -3,6 +3,8 @@ import type {
   AdminMetrics,
   AuditJobStatus,
   AuditReport,
+  CaseDocumentPackage,
+  CaseStatistics,
   HistoryItem,
   LoginResponse,
   User,
@@ -92,6 +94,62 @@ export async function getAuditStatus(jobId: string): Promise<AuditJobStatus> {
     headers: authHeaders(),
   });
   return handle<AuditJobStatus>(res);
+}
+
+export async function previewDocuments(files: File[]): Promise<{
+  documents: Array<{
+    original_filename: string;
+    category: string;
+    sheet_count: number;
+    sequence: number;
+  }>;
+  sheet_count: number;
+}> {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  const res = await fetch(`${API_BASE}/documents/preview`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: form,
+  });
+  return handle(res);
+}
+
+export async function getCaseDocuments(auditId: number): Promise<CaseDocumentPackage> {
+  const res = await fetch(`${API_BASE}/audits/${auditId}/documents`, {
+    headers: authHeaders(),
+  });
+  return handle<CaseDocumentPackage>(res);
+}
+
+export async function downloadCaseFile(url: string, fallbackName: string): Promise<void> {
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) {
+    throw new ApiError(res.status, "Download failed");
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const name = match?.[1] || fallbackName;
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(objectUrl);
+}
+
+export async function getCaseStatistics(): Promise<CaseStatistics> {
+  const res = await fetch(`${API_BASE}/statistics`, { headers: authHeaders() });
+  return handle<CaseStatistics>(res);
+}
+
+export function caseDocumentDownloadUrl(auditId: number, documentId: number): string {
+  return `${API_BASE}/audits/${auditId}/documents/${documentId}/download`;
+}
+
+export function caseDocumentsZipUrl(auditId: number): string {
+  return `${API_BASE}/audits/${auditId}/documents.zip`;
 }
 
 export async function getHistory(): Promise<HistoryItem[]> {

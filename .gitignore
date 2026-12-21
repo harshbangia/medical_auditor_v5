@@ -1,5 +1,6 @@
 .rag_cache/
 data/qa_sessions/
+data/case_documents/
 .env
 __pycache__/
 *.pyc
