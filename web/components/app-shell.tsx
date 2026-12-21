@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BarChart3,
   BookOpen,
   FileSearch,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/audit/new", label: "New audit", icon: PlusCircle },
+  { href: "/statistics", label: "Statistics", icon: BarChart3 },
   { href: "/instructions", label: "Instructions", icon: BookOpen },
 ];
 

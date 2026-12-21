@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { DocumentPackage } from "@/components/document-package";
 import { ReportView } from "@/components/report-view";
 import { useAuth } from "@/components/auth-provider";
 import { getHistory } from "@/lib/api";
@@ -81,6 +82,8 @@ export default function ReportPageClient() {
       {fetching ? (
         <p className="text-slate-500">Loading report…</p>
       ) : report ? (
+        <>
+        {id ? <DocumentPackage auditId={Number(id)} /> : null}
         <ReportView
           data={report}
           sessionId={sessionId}
@@ -89,6 +92,7 @@ export default function ReportPageClient() {
             sessionStorage.setItem("last_audit_report", JSON.stringify(next));
           }}
         />
+        </>
       ) : (
         <p className="text-slate-500">Report not found.</p>
       )}

@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Upload, X } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { AuditProgress } from "@/components/audit-progress";
+import { DocumentPackage } from "@/components/document-package";
 import { ReportView } from "@/components/report-view";
 import { useAuth } from "@/components/auth-provider";
-import { getAuditStatus, listGuidelines, startAudit } from "@/lib/api";
+import { getAuditStatus, listGuidelines, previewDocuments, startAudit } from "@/lib/api";
 import type { AuditReport } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,7 +25,12 @@ export default function NewAuditPage() {
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [report, setReport] = useState<AuditReport | null>(null);
+  const [auditId, setAuditId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [classified, setClassified] = useState<
+    Array<{ original_filename: string; category: string; sheet_count: number }>
+  >([]);
+  const [sheetCount, setSheetCount] = useState(0);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -36,6 +42,27 @@ export default function NewAuditPage() {
       .then(setAvailable)
       .catch(() => setAvailable([]));
   }, [user]);
+
+  useEffect(() => {
+    if (!files.length) {
+      setClassified([]);
+      setSheetCount(0);
+      return;
+    }
+    let cancelled = false;
+    previewDocuments(files)
+      .then((result) => {
+        if (cancelled) return;
+        setClassified(result.documents || []);
+        setSheetCount(result.sheet_count || 0);
+      })
+      .catch(() => {
+        if (!cancelled) setClassified([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [files]);
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -72,6 +99,7 @@ export default function NewAuditPage() {
 
         if (status.status === "completed" && status.result) {
           setReport(status.result);
+          if (status.audit_id) setAuditId(status.audit_id);
           sessionStorage.setItem("last_audit_report", JSON.stringify(status.result));
           const sid = String(status.result.session_id || "");
           if (sid) sessionStorage.setItem("last_audit_session_id", sid);
@@ -109,6 +137,7 @@ export default function NewAuditPage() {
     return (
       <AppShell>
         <PageHeader title="Audit report" description="Review findings and download PDF" />
+        {auditId ? <DocumentPackage auditId={auditId} /> : null}
         <ReportView
           data={report}
           sessionId={sessionId}
@@ -155,22 +184,35 @@ export default function NewAuditPage() {
               </div>
               {files.length > 0 && (
                 <ul className="mt-4 space-y-2">
-                  {files.map((f, i) => (
-                    <li
-                      key={`${f.name}-${i}`}
-                      className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 text-sm"
-                    >
-                      <span className="truncate text-slate-700">{f.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
-                        className="text-slate-400 hover:text-rose-600"
+                  {files.map((f, i) => {
+                    const info = classified[i];
+                    return (
+                      <li
+                        key={`${f.name}-${i}`}
+                        className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2 text-sm"
                       >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </li>
-                  ))}
+                        <span className="min-w-0">
+                          <span className="block truncate text-slate-700">{f.name}</span>
+                          <span className="block text-xs text-slate-500">
+                            {info ? `${info.category} · ${info.sheet_count} sheet(s)` : "Classifying…"}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
+              )}
+              {files.length > 0 && (
+                <p className="mt-3 text-xs text-slate-500">
+                  {files.length} file(s) · {sheetCount} sheet(s)
+                </p>
               )}
             </CardContent>
           </Card>
