@@ -257,7 +257,7 @@ def _upload_pdfs(
     total = len(file_items)
     for idx, (name, data) in enumerate(file_items):
         pct = 10 + int(50 * idx / max(total, 1))
-        progress("upload", pct, f"Uploading to Gemini {idx + 1}/{total}: {name}")
+        progress("upload", pct, f"Uploading document {idx + 1}/{total}: {name}")
         suffix = Path(name).suffix or ".pdf"
         fd, path = tempfile.mkstemp(suffix=suffix)
         os.close(fd)
@@ -561,7 +561,7 @@ def run_document_agent_audit(
     from google import genai
     from google.genai import types
 
-    progress("starting", 5, "Starting Gemini document agent…")
+    progress("starting", 5, "Starting document review…")
     key = env("GEMINI_API_KEY") or env("GOOGLE_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY is required for document_agent pipeline")
@@ -593,7 +593,7 @@ def run_document_agent_audit(
     codes_scan = codes_executor.submit(scan_file_items, list(file_items))
     try:
         uploaded, temp_paths = _upload_pdfs(client, all_files, progress)
-        progress("ai_audit", 70, f"Running Gemini document agent ({model})…")
+        progress("ai_audit", 70, "Running medical audit…")
 
         contents: List[Any] = list(uploaded)
         contents.append(_user_prompt(guidelines or []))

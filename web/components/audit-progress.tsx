@@ -5,6 +5,17 @@ import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 
+function publicProgressMessage(message?: string) {
+  const cleaned = (message || "")
+    .replace(/\(?\b(?:gemini|gpt|openai|claude|notebooklm)[-.\s]?\d[\w.-]*\)?/gi, "")
+    .replace(/\b(?:gemini|openai|gpt|claude|notebooklm)\b/gi, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.…])/g, "$1")
+    .trim();
+  return cleaned || "Please wait…";
+}
+
 const PHASE_LABELS: Record<string, string> = {
   extracting: "Reading documents",
   map: "Mapping facts per file",
@@ -47,7 +58,7 @@ export function AuditProgress({
               <h3 className="text-lg font-semibold text-slate-900">Audit in progress</h3>
               <Badge variant="info">{label}</Badge>
             </div>
-            <p className="text-sm text-slate-600">{message || "Please wait…"}</p>
+            <p className="text-sm text-slate-600">{publicProgressMessage(message)}</p>
             <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-200">
               <motion.div
                 className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600"
