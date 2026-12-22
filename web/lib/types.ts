@@ -13,7 +13,7 @@ export type LoginResponse = {
 
 export type AuditJobStatus = {
   job_id: string;
-  status: "queued" | "running" | "completed" | "failed";
+  status: "queued" | "running" | "completed" | "failed" | "stopped";
   phase?: string;
   progress?: number;
   message?: string;

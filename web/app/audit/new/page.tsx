@@ -107,7 +107,7 @@ export default function NewAuditPage() {
           setSubmitting(false);
           return;
         }
-        if (status.status === "failed") {
+        if (status.status === "failed" || status.status === "stopped") {
           setError(status.error || status.message || "Audit failed");
           setSubmitting(false);
           return;

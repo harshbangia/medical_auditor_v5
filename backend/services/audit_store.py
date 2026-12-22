@@ -61,6 +61,8 @@ def record_audit_completed(
         if not row:
             logger.warning("No audit row found for job %s", job_id)
             return
+        if row.status == "stopped":
+            return
         row.status = status
         row.completed_at = datetime.utcnow()
         if audit_ref:

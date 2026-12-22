@@ -239,6 +239,10 @@ def audit_status(job_id: str, authorization: str = Header(None)):
         payload["result"] = job.result
     if job.status == "failed":
         payload["error"] = job.error or job.message
+    if job.status == "stopped" or job.cancelled:
+        payload["status"] = "stopped"
+        payload["error"] = "Audit stopped"
+        payload["message"] = "Audit stopped"
     return payload
 
 
@@ -447,6 +451,8 @@ async def audit(
             save_case_uploads(stored_audit_id, file_items)
 
         def _on_success(audit_job, result):
+            if audit_job.cancelled or audit_job.status == "stopped":
+                return
             from datetime import datetime as _dt
             audit_ref = f"GMS-{_dt.utcnow():%Y%m%d}-{audit_job.job_id[:6]}"
             record_audit_completed(
@@ -459,6 +465,8 @@ async def audit(
                 result["audit_ref"] = audit_ref
 
         def _on_failure(audit_job, _exc):
+            if audit_job.cancelled or audit_job.status == "stopped":
+                return
             record_audit_completed(
                 job_id=audit_job.job_id,
                 report=None,
@@ -608,6 +616,28 @@ def case_statistics_api(authorization: str = Header(None)):
     from backend.services.case_documents import case_statistics
 
     return case_statistics(user)
+
+
+@app.post("/audits/{audit_id}/stop")
+def stop_audit_api(audit_id: int, authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.services.audit_control import AuditControlError, stop_audit
+
+    try:
+        return stop_audit(audit_id, user)
+    except AuditControlError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+
+@app.delete("/audits/{audit_id}")
+def delete_audit_api(audit_id: int, authorization: str = Header(None)):
+    user = require_user(authorization)
+    from backend.services.audit_control import AuditControlError, delete_audit_record
+
+    try:
+        return delete_audit_record(audit_id, user)
+    except AuditControlError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 @app.get("/history")

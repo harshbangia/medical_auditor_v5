@@ -144,6 +144,22 @@ export async function getCaseStatistics(): Promise<CaseStatistics> {
   return handle<CaseStatistics>(res);
 }
 
+export async function stopAudit(auditId: number): Promise<{ id: number; status: string }> {
+  const res = await fetch(`${API_BASE}/audits/${auditId}/stop`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  return handle<{ id: number; status: string }>(res);
+}
+
+export async function deleteAudit(auditId: number): Promise<{ id: number; deleted: boolean }> {
+  const res = await fetch(`${API_BASE}/audits/${auditId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  return handle<{ id: number; deleted: boolean }>(res);
+}
+
 export function caseDocumentDownloadUrl(auditId: number, documentId: number): string {
   return `${API_BASE}/audits/${auditId}/documents/${documentId}/download`;
 }

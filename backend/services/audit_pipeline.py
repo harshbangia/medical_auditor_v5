@@ -700,7 +700,8 @@ def run_full_audit(
 
 def run_job_audit(job: AuditJob, file_items, guideline, user_question, global_cache, guidelines=None) -> dict:
     def progress(phase, pct, message):
-        from backend.services.audit_jobs import _update
+        from backend.services.audit_jobs import _update, raise_if_cancelled
+        raise_if_cancelled(job)
         _update(job, phase=phase, progress=pct, message=message)
 
     from backend.services.document_agent_audit import audit_pipeline_mode, run_document_agent_audit

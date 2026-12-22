@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
-import { getCaseStatistics } from "@/lib/api";
+import { deleteAudit, getCaseStatistics, stopAudit } from "@/lib/api";
 import type { CaseStatistics } from "@/lib/types";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 function formatDuration(seconds: number | null | undefined) {
@@ -19,10 +20,22 @@ function formatDuration(seconds: number | null | undefined) {
   return `${rest}s`;
 }
 
+function isRunning(status?: string) {
+  const value = (status || "").toLowerCase();
+  return value === "running" || value === "queued";
+}
+
 export default function StatisticsPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [stats, setStats] = useState<CaseStatistics | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState("");
+
+  async function refresh() {
+    const next = await getCaseStatistics();
+    setStats(next);
+  }
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -30,8 +43,51 @@ export default function StatisticsPage() {
 
   useEffect(() => {
     if (!user) return;
-    getCaseStatistics().then(setStats).catch(() => setStats(null));
+    let cancelled = false;
+    const load = () => {
+      getCaseStatistics()
+        .then((next) => {
+          if (!cancelled) setStats(next);
+        })
+        .catch(() => {
+          if (!cancelled) setStats(null);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [user]);
+
+  async function onStop(auditId: number) {
+    setActionError("");
+    setBusyId(auditId);
+    try {
+      await stopAudit(auditId);
+      await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not stop this audit");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onDelete(auditId: number) {
+    const confirmed = window.confirm("Delete this audit record?");
+    if (!confirmed) return;
+    setActionError("");
+    setBusyId(auditId);
+    try {
+      await deleteAudit(auditId);
+      await refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not delete this record");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   if (loading || !user) {
     return (
@@ -68,7 +124,8 @@ export default function StatisticsPage() {
       </div>
       <Card>
         <CardContent className="overflow-x-auto pt-6">
-          <table className="w-full min-w-0 table-fixed text-left text-sm">
+          {actionError && <p className="mb-3 text-sm text-rose-600">{actionError}</p>}
+          <table className="w-full min-w-[960px] table-fixed text-left text-sm">
             <thead className="text-slate-500">
               <tr>
                 <th className="py-2 pr-3 font-medium">Case</th>
@@ -77,7 +134,8 @@ export default function StatisticsPage() {
                 <th className="py-2 pr-3 font-medium">Sheets</th>
                 <th className="py-2 pr-3 font-medium">Time taken</th>
                 <th className="py-2 pr-3 font-medium">Status</th>
-                <th className="py-2 font-medium">Started</th>
+                <th className="py-2 pr-3 font-medium">Started</th>
+                <th className="w-36 py-2 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -93,7 +151,32 @@ export default function StatisticsPage() {
                   <td className="py-2 pr-3">{item.sheet_count ?? "—"}</td>
                   <td className="py-2 pr-3">{formatDuration(item.duration_seconds)}</td>
                   <td className="py-2 pr-3">{item.status || "—"}</td>
-                  <td className="py-2">{item.created_at || "—"}</td>
+                  <td className="py-2 pr-3">{item.created_at || "—"}</td>
+                  <td className="py-2">
+                    {isRunning(item.status) ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="whitespace-nowrap"
+                        disabled={busyId === item.id}
+                        onClick={() => onStop(item.id)}
+                      >
+                        Stop running
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        className="whitespace-nowrap"
+                        disabled={busyId === item.id}
+                        onClick={() => onDelete(item.id)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
